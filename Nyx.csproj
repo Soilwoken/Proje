@@ -11,8 +11,8 @@
   <ItemGroup>
     <None Update="Essentia/analyze.py" CopyToOutputDirectory="PreserveNewest" />
     <Resource Include="Artwork\*.jpg" />
-    <EmbeddedResource Include="SongThemes.json" />
-    <EmbeddedResource Include="SpotifyMediaSession.ps1" />
+    <EmbeddedResource Include="Themes/SongThemes.json" LogicalName="Nyx.SongThemes.json" />
+    <EmbeddedResource Include="Playback/SpotifyMediaSession.ps1" LogicalName="Nyx.SpotifyMediaSession.ps1" />
   </ItemGroup>
 
 </Project>
