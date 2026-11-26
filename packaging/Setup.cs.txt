@@ -1,0 +1,137 @@
+using System;
+using System.IO;
+using System.IO.Compression;
+using System.Reflection;
+using System.Windows.Forms;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Threading;
+
+public static class NyxSetup
+{
+    private static readonly Assembly Self = Assembly.GetExecutingAssembly();
+
+    private static void ReplaceFile(string staged, string target, Stack<Action> rollback)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(target));
+        if (File.Exists(target))
+        {
+            string backup = staged + ".old";
+            File.Replace(staged, target, backup);
+            rollback.Push(delegate { File.Replace(backup, target, null); });
+        }
+        else
+        {
+            File.Move(staged, target);
+            rollback.Push(delegate { File.Delete(target); });
+        }
+    }
+
+    public static void Install(Stream payload, string folder, long release, string menu)
+    {
+        Directory.CreateDirectory(folder);
+        string stage = Directory.CreateDirectory(Path.Combine(folder, ".setup-" + Guid.NewGuid())).FullName;
+        var rollback = new Stack<Action>();
+        try
+        {
+            using (var zip = new ZipArchive(payload, ZipArchiveMode.Read, true))
+            {
+                foreach (var entry in zip.Entries)
+                {
+                    if (entry.Name.Length == 0) continue;
+                    string target = Path.GetFullPath(Path.Combine(folder, entry.FullName));
+                    if (!target.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("Unexpected path in the update.");
+                    string staged = Path.Combine(stage, Guid.NewGuid().ToString());
+                    entry.ExtractToFile(staged);
+                    ReplaceFile(staged, target, rollback);
+                }
+            }
+            string marker = Path.Combine(stage, "release");
+            File.WriteAllText(marker, release.ToString());
+            ReplaceFile(marker, Path.Combine(folder, "release.id"), rollback);
+            if (menu != null)
+            {
+                string launcher = Path.Combine(folder, "NyxLauncher.exe");
+                string staged = Path.Combine(stage, "launcher");
+                File.Copy(Self.Location, staged);
+                ReplaceFile(staged, launcher, rollback);
+                Directory.CreateDirectory(menu);
+                dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+                dynamic link = shell.CreateShortcut(Path.Combine(menu, "Nyx.lnk"));
+                link.TargetPath = launcher;
+                link.Arguments = "--launch";
+                link.WorkingDirectory = folder;
+                link.IconLocation = Path.Combine(folder, "Nyx.exe") + ",0";
+                link.Save();
+            }
+        }
+        catch { while (rollback.Count > 0) rollback.Pop()(); throw; }
+        finally { Directory.Delete(stage, true); }
+    }
+
+    public static bool Update(string folder, string feed)
+    {
+        string[] info = File.ReadAllLines(Path.Combine(feed, "latest.txt"));
+        long version;
+        long installed;
+        if (info.Length != 2 || !long.TryParse(info[0], out version) || version <= 0)
+            throw new InvalidDataException("Invalid release information.");
+        if (!long.TryParse(File.ReadAllText(Path.Combine(folder, "release.id")), out installed))
+            throw new InvalidDataException("Invalid installed version.");
+        if (version <= installed) return false;
+        using (var stream = File.OpenRead(Path.Combine(feed, version + ".zip")))
+        using (var sha = SHA256.Create())
+        {
+            string hash = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "");
+            if (!String.Equals(hash, info[1], StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Update checksum mismatch.");
+            stream.Position = 0;
+            Install(stream, folder, version, null);
+        }
+        return true;
+    }
+
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        Application.EnableVisualStyles();
+        string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Nyx");
+        bool launch = args.Length == 1 && args[0] == "--launch";
+        try
+        {
+            string[] build;
+            using (var reader = new StreamReader(Self.GetManifestResourceStream("build")))
+                build = reader.ReadToEnd().TrimEnd().Split(new[] {"\r\n","\n"}, StringSplitOptions.None);
+            using (var mutex = new Mutex(false, @"Local\Nyx.Setup.Update"))
+            {
+                try { if (!mutex.WaitOne(TimeSpan.FromSeconds(30))) throw new IOException("Nyx Setup is busy. Try again shortly."); }
+                catch (AbandonedMutexException) { }
+                try
+                {
+                    if (launch)
+                    {
+                        if (Environment.MachineName.Equals(build[1], StringComparison.OrdinalIgnoreCase) &&
+                            System.Security.Principal.WindowsIdentity.GetCurrent().User.Value == build[2])
+                        {
+                            try { Update(folder, build[3]); }
+                            catch (Exception e) { Trace.WriteLine("Nyx update deferred: " + e.Message); }
+                        }
+                        Process.Start(new ProcessStartInfo(Path.Combine(folder, "Nyx.exe")) { WorkingDirectory = folder });
+                    }
+                    else
+                    {
+                        if (MessageBox.Show("Install Nyx and enable updates from the Nyx project on this PC?\n\nClose Nyx before installing.", "Nyx Setup", MessageBoxButtons.OKCancel) != DialogResult.OK) return 0;
+                        using (var payload = Self.GetManifestResourceStream("payload"))
+                            Install(payload, folder, long.Parse(build[0]), Environment.GetFolderPath(Environment.SpecialFolder.Programs));
+                        MessageBox.Show("Open Nyx from Start. It checks for a release each time you launch it.", "Nyx Setup");
+                    }
+                }
+                finally { mutex.ReleaseMutex(); }
+            }
+            return 0;
+        }
+        catch (Exception e) { MessageBox.Show(e.Message, "Nyx Setup", MessageBoxButtons.OK, MessageBoxIcon.Error); return 1; }
+    }
+}

@@ -1,0 +1,78 @@
+<Window x:Class="Nyx.PlayerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Nyx"
+        Title="Nyx" Width="1000" Height="680" MinWidth="640" MinHeight="460"
+        WindowStartupLocation="CenterScreen" Background="#100D18" Foreground="#F1EAF6">
+    <Window.Resources>
+        <Style TargetType="Button">
+            <Setter Property="Foreground" Value="#F1EAF6"/>
+            <Setter Property="Background" Value="#241B32"/>
+            <Setter Property="BorderBrush" Value="#514064"/>
+            <Setter Property="Padding" Value="15,8"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Surface" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                                CornerRadius="5" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              RecognizesAccessKey="True"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="#3C2A51"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="#DAC2FF"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Surface" Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <Grid Margin="26,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,13" LastChildFill="False">
+            <TextBlock Text="Nyx" FontFamily="Georgia" FontSize="32"/>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="_Demo" Click="DemoClick"/>
+                <Button x:Name="SpotifyButton" Content="_Spotify" Click="SpotifyClick"
+                        ToolTip="Follow Spotify desktop and send track details to LRCLIB to find lyrics"/>
+                <Button Content="_Open song…" Click="OpenSongClick"
+                        ToolTip="Choose an audio file and a text file with word timestamps"/>
+                <Button Content="_Settings" Click="SettingsClick" Margin="0"/>
+            </StackPanel>
+        </DockPanel>
+        <Border x:Name="SkyStage" Grid.Row="1" CornerRadius="10" BorderThickness="1" BorderBrush="#332641">
+            <Grid ClipToBounds="True">
+                <Border x:Name="ThemeArt" CornerRadius="9" Opacity="0.72" IsHitTestVisible="False"/>
+                <Border x:Name="SkyImage" CornerRadius="9" IsHitTestVisible="False"/>
+                <local:ConstellationView x:Name="Sky"/>
+                <TextBlock x:Name="StageHint" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Foreground="#C5B6D4" FontSize="17" IsHitTestVisible="False"
+                           Text="Play the demo or open a song"/>
+            </Grid>
+        </Border>
+        <DockPanel Grid.Row="2" Margin="0,13,0,0">
+            <TextBlock x:Name="AutoGenreStatus" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="#C5B6D4" Margin="8,0,0,0"/>
+            <TextBlock x:Name="ClockText" DockPanel.Dock="Right" VerticalAlignment="Center"
+                       FontFamily="Consolas" Foreground="#C5B6D4" Margin="12,0,0,0" Text="00:00.0"/>
+            <Button x:Name="PlayButton" Content="_Play" Click="PlayClick" MinWidth="78" IsEnabled="False"/>
+            <Button x:Name="RestartButton" Content="_Restart" Click="RestartClick" IsEnabled="False"/>
+            <Button x:Name="TimingButton" Content="Load word _timings…" Click="TimingClick"
+                    Visibility="Collapsed"/>
+            <TextBlock x:Name="StatusText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       Foreground="#C5B6D4" Margin="6,0,0,0"/>
+        </DockPanel>
+    </Grid>
+</Window>
