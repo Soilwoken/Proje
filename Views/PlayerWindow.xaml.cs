@@ -65,7 +65,7 @@ public partial class PlayerWindow : Window
         {
             Title = "Choose the word timing file",
             InitialDirectory = Path.GetDirectoryName(audio.FileName),
-            Filter = "Word timing files (*.txt)|*.txt"
+            Filter = LyricTimeline.FileFilter
         };
         if (lyrics.ShowDialog(this) != true)
             return;

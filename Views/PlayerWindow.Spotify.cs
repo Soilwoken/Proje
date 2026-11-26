@@ -142,7 +142,7 @@ public partial class PlayerWindow
         var picker = new OpenFileDialog
         {
             Title = $"Choose word timings for {track.Title}",
-            Filter = "Word timing files (*.txt)|*.txt"
+            Filter = LyricTimeline.FileFilter
         };
         if (picker.ShowDialog(this) != true)
             return;
