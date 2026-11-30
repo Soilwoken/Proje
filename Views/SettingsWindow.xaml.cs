@@ -20,6 +20,8 @@ public partial class SettingsWindow : Window
         this.trackKey = trackKey;
         Result = settings;
         InitializeComponent();
+        LayoutChoice.ItemsSource = Enum.GetValues<LyricLayout>();
+        LayoutChoice.SelectedItem = settings.Layout;
         ThemeChoice.Items.Add("Auto (follow song)");
         foreach (var theme in SongThemes.All) ThemeChoice.Items.Add(theme.Name);
         ThemeChoice.SelectedIndex = (int)settings.Theme + 1;
@@ -88,7 +90,7 @@ public partial class SettingsWindow : Window
             else picks.Remove(trackKey);
         }
         Result = new NyxSettings(background, imagePath, rate, (LyricTheme)(ThemeChoice.SelectedIndex - 1),
-            LastFmKey.Password.Trim(), picks);
+            LastFmKey.Password.Trim(), picks, (LyricLayout)LayoutChoice.SelectedItem);
         BackgroundImage = background == SkyBackground.Image ? SkyBrush.LoadImage(imagePath) : null;
         if (background == SkyBackground.Image && BackgroundImage is null)
         {

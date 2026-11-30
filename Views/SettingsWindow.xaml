@@ -13,6 +13,8 @@
         </Style>
     </Window.Resources>
     <StackPanel Margin="25,21">
+        <Label Content="Lyric _layout" Target="{Binding ElementName=LayoutChoice}" Foreground="#F1EAF6"/>
+        <ComboBox x:Name="LayoutChoice" Padding="8,5" Margin="0,0,0,8"/>
         <Label Content="_Lyric theme" Target="{Binding ElementName=ThemeChoice}" Foreground="#F1EAF6"/>
         <ComboBox x:Name="ThemeChoice" Padding="8,5" Margin="0,0,0,12"/>
         <Label Content="Auto pick for this song" Target="{Binding ElementName=SongChoice}" Foreground="#F1EAF6"/>

@@ -1,0 +1,7 @@
+.nyx-page { padding: 24px clamp(14px,3vw,40px); color: #f2eaf8; }
+.nyx-page header,.nyx-page footer,.nyx-controls { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; margin:12px 0; }
+.nyx-page h1 { font: 38px Georgia,serif; margin:0; }
+.nyx-page canvas { display:block; width:100%; height:clamp(260px,58vh,800px); border-radius:12px; }
+.nyx-page button,.nyx-page select,.nyx-page input::file-selector-button { background:#2a2035; color:#f2eaf8; border:1px solid #665375; border-radius:6px; padding:6px 10px; cursor:pointer; }
+.nyx-page label,.nyx-page p { font-size:13px; color:#d1bfdc; }
+.nyx-page input[type=file] { display:block; margin-top:4px; max-width:215px; }

@@ -119,6 +119,7 @@ public partial class PlayerWindow
 
     private void ApplyTheme()
     {
+        Sky.LyricLayout = settings.Layout;
         Sky.Theme = settings.Theme == LyricTheme.Auto ? songTheme : settings.Theme;
         var design = SongThemes.All[(int)Sky.Theme];
         Sky.ToolTip = settings.Theme == LyricTheme.Auto ? $"Auto · {design.Name}" : design.Name;

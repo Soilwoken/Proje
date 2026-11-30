@@ -44,3 +44,13 @@ The script creates `bin\Nyx-Setup.exe` and publishes a release to `bin\updates`.
 ## Project page
 
 The static site is in `docs/index.html` and can also be opened directly. To publish it with GitHub Pages, select **Settings → Pages → Deploy from a branch**, then choose the branch containing the project and the **/docs** folder.
+
+## Restore after reinstalling Windows
+
+Install the .NET 10 SDK and the Spotify desktop client. Download and extract this repository, open PowerShell in the folder containing Nyx.csproj, and run:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\packaging\Update-Both.ps1
+```
+
+This builds the Windows installer and installs the Nyx Spotify custom app through Spicetify. Open Spotify and sign in before applying the custom app. For optional local audio genre inference, restore your WSL distribution or run `Essentia/setup.sh` inside WSL. Personal settings, API keys and Spotify sign-in data are separate from this source backup.

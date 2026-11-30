@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Windows;
 using System.Windows.Media;
 
@@ -12,6 +13,14 @@ public sealed class ConstellationView : FrameworkElement
     private static readonly Brush WordBrush = FrozenBrush(Color.FromRgb(248, 237, 255));
     private static readonly Brush StarBrush = FrozenBrush(Color.FromRgb(190, 151, 238));
     private static readonly Brush Glow = MakeGlow();
+    private static readonly Brush UpcomingWordBrush = FrozenBrush(Color.FromRgb(188, 177, 199));
+    private static readonly Brush ActiveWordBrush = FrozenBrush(Color.FromRgb(255, 219, 150));
+    private static readonly Brush LyricBackdrop = FrozenBrush(Color.FromArgb(218, 16, 13, 24));
+
+    internal LyricLayout LyricLayout { get; set; }
+    private int[] phraseStarts = [];
+    private FormattedText? centeredText;
+    private (int Word, LyricLayout Layout) centeredTextKey;
 
     private IReadOnlyList<TimedWord> words = [];
     private TimeSpan position;
@@ -26,6 +35,7 @@ public sealed class ConstellationView : FrameworkElement
             if (theme == value) return;
             theme = value;
             labels.Clear();
+            centeredText = null;
             InvalidateVisual();
         }
     }
@@ -59,10 +69,13 @@ public sealed class ConstellationView : FrameworkElement
     {
         if (!ReferenceEquals(words, timeline) || trackKey != key)
         {
+            if (!ReferenceEquals(words, timeline))
+                PreparePhrases(timeline);
             words = timeline;
             trackKey = key;
             layoutDirty = true;
             labels.Clear();
+            centeredText = null;
         }
         else if (position == playhead)
         {
@@ -132,16 +145,13 @@ public sealed class ConstellationView : FrameworkElement
             return;
 
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-        if (layoutDirty || width != stage.Width || height != stage.Height)
-        {
-            PreparePoints(width, height);
-            layoutDirty = false;
-        }
         if (stage != (width, height, dpi))
         {
+            layoutDirty |= width != stage.Width || height != stage.Height;
             stage = (width, height, dpi);
             background = DrawBackground(width, height);
             labels.Clear();
+            centeredText = null;
         }
 
         if (!HasArtwork && background is not null)
@@ -158,6 +168,19 @@ public sealed class ConstellationView : FrameworkElement
         }
         bool roses = Theme is LyricTheme.GothicRoses or LyricTheme.MoonlitRoses;
         int count = LyricTimeline.CountThrough(words, position);
+        if (LyricLayout != LyricLayout.Constellation)
+        {
+            if (count > 0 && Age(count - 1) < WordLifetimeSeconds)
+                DrawCenteredLyrics(drawing, count - 1, width, height);
+            return;
+        }
+
+        if (layoutDirty)
+        {
+            PreparePoints(width, height);
+            layoutDirty = false;
+        }
+
         int first = LyricTimeline.CountThrough(words, position - TimeSpan.FromSeconds(WordLifetimeSeconds));
         if (count > 0) first = Math.Max(first, firstVisible[count - 1]);
         foreach (int index in labels.Keys)
@@ -202,6 +225,96 @@ public sealed class ConstellationView : FrameworkElement
             drawing.DrawText(label, new Point(node.X - label.MaxTextWidth / 2, Math.Min(height - label.Height, node.Y + (Theme == LyricTheme.Starlight ? 12 : 20))));
             drawing.Pop();
         }
+    }
+
+    private void PreparePhrases(IReadOnlyList<TimedWord> timeline)
+    {
+        phraseStarts = new int[timeline.Count];
+        int start = 0;
+        for (int i = 1; i < timeline.Count; i++)
+        {
+            if (i - start >= 8 || (timeline[i].Start - timeline[i - 1].Start).TotalSeconds >= 1.25)
+                start = i;
+            phraseStarts[i] = start;
+        }
+    }
+
+    private void DrawCenteredLyrics(DrawingContext drawing, int active, double width, double height)
+    {
+        bool karaoke = LyricLayout == LyricLayout.Karaoke;
+        var key = (active, LyricLayout);
+        if (centeredText is null || centeredTextKey != key)
+        {
+            double textWidth = width * 0.78;
+            double size = karaoke ? Math.Clamp(width / 25, 20, 43) : Math.Clamp(width / 13, 26, 80);
+            if (karaoke)
+            {
+                int first = phraseStarts[active];
+                int activeOffset = 0;
+                var phrase = new StringBuilder();
+                for (int i = first; i < words.Count && phraseStarts[i] == first; i++)
+                {
+                    if (i > first)
+                        phrase.Append(' ');
+                    if (i == active)
+                        activeOffset = phrase.Length;
+                    phrase.Append(words[i].Text);
+                }
+
+                centeredText = MakeText(phrase.ToString(), size, textWidth);
+                centeredText.MaxLineCount = 3;
+                centeredText.SetForegroundBrush(UpcomingWordBrush);
+                if (activeOffset > 0)
+                    centeredText.SetForegroundBrush(WordBrush, 0, activeOffset);
+                if (words[active].Text.Length > 0)
+                    centeredText.SetForegroundBrush(ActiveWordBrush, activeOffset, words[active].Text.Length);
+            }
+            else
+            {
+                centeredText = MakeText(words[active].Text, size, textWidth);
+            }
+
+            centeredTextKey = key;
+        }
+
+        double age = Age(active);
+        if (LyricLayout is LyricLayout.Echo or LyricLayout.Curtain)
+        {
+            double progress = Ease(age / 0.24);
+            var origin = new Point((width - centeredText.MaxTextWidth) / 2, (height - centeredText.Height) / 2);
+            drawing.PushOpacity(Fade(age));
+            if (LyricLayout == LyricLayout.Echo)
+            {
+                for (int copy = 3; copy >= 1; copy--)
+                {
+                    double spacing = copy * (4 + 7 * progress);
+                    drawing.PushOpacity(0.32 / copy);
+                    drawing.DrawText(centeredText, new Point(origin.X - spacing, origin.Y + spacing));
+                    drawing.Pop();
+                }
+                drawing.DrawText(centeredText, origin);
+            }
+            else
+            {
+                drawing.PushClip(new RectangleGeometry(new Rect(width * (1 - progress) / 2, 0, width * progress, height)));
+                drawing.DrawText(centeredText, origin);
+                drawing.Pop();
+            }
+            drawing.Pop();
+            return;
+        }
+        double padding = Math.Min(24, width * 0.05);
+        double panelWidth = Math.Min(width * 0.9, centeredText.Width + 2 * padding);
+        double y = (height - centeredText.Height) / 2;
+        drawing.PushOpacity(Fade(age));
+        drawing.DrawRoundedRectangle(LyricBackdrop, null,
+            new Rect((width - panelWidth) / 2, y - padding, panelWidth, centeredText.Height + 2 * padding), 12, 12);
+        if (!karaoke)
+            drawing.PushOpacity(0.7 + 0.3 * Ease(age / 0.14));
+        drawing.DrawText(centeredText, new Point((width - centeredText.MaxTextWidth) / 2, y));
+        if (!karaoke)
+            drawing.Pop();
+        drawing.Pop();
     }
 
     private static double Fade(double age) => 1 - Ease((age - 2.65) / (WordLifetimeSeconds - 2.65));

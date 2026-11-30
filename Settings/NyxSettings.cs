@@ -4,6 +4,7 @@ using System.Text.Json;
 namespace Nyx;
 
 internal enum SkyBackground { Violet, Midnight, Wine, Black, Image, Themed }
+internal enum LyricLayout { Constellation, Spotlight, Karaoke, Echo, Curtain }
 
 internal enum LyricTheme
 {
@@ -15,12 +16,13 @@ internal enum LyricTheme
     DreamPop, TripHop, Breakbeat, Trance, UkGarage, Dubstep, Trap, Salsa, Cumbia, Samba,
     BossaNova, Tango, Afrobeat, Highlife, Mariachi, Bhangra, KPop, Nightcore, Reggaeton, Bachata,
     BaileFunk, Dancehall, Gospel, Opera, Baroque, ContemporaryClassical, Hindustani, Carnatic,
-    ArabicClassical, Arabesk, Afrobeats, Amapiano, Hyperpop, LofiHipHop
+    ArabicClassical, Arabesk, Afrobeats, Amapiano, Hyperpop, LofiHipHop, PostRock, MathRock
 }
 
 internal sealed record NyxSettings(SkyBackground Background = SkyBackground.Themed,
     string? ImagePath = null, int? RefreshRate = null, LyricTheme Theme = LyricTheme.Auto,
-    string LastFmKey = "", Dictionary<string,LyricTheme>? SongPicks = null)
+    string LastFmKey = "", Dictionary<string,LyricTheme>? SongPicks = null,
+    LyricLayout Layout = LyricLayout.Constellation)
 {
     internal const int MinRate = 24;
     internal const int MaxRate = 500;
@@ -42,6 +44,7 @@ internal sealed record NyxSettings(SkyBackground Background = SkyBackground.Them
             {
                 Theme = Enum.IsDefined(saved.Theme) ? saved.Theme : LyricTheme.Starlight,
                 Background = Enum.IsDefined(saved.Background) ? saved.Background : SkyBackground.Violet,
+                Layout = Enum.IsDefined(saved.Layout) ? saved.Layout : LyricLayout.Constellation,
                 RefreshRate = saved.RefreshRate is int rate && IsManualRate(rate) ? rate : null
             };
         }
